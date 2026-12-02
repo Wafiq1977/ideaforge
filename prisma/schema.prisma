@@ -1,0 +1,135 @@
+// IdeaForge - AI Innovation Discovery & Recommendation Platform
+// Prisma schema (SQLite for MVP)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Smart User Profile - stores user context for context-aware recommendations
+model Profile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  name       String
+  role       String   // mahasiswa, developer, umkm, profesional, content creator, umum, pelajar
+  expertise  String   // comma separated skills
+  interests  String   // comma separated interests
+  goals      String
+  budget     String   // low, medium, high
+  timeline   String   // short, medium, long
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  requests InnovationRequest[]
+  ideas    GeneratedIdea[]
+}
+
+// Innovation Request - input problem/need/context for AI generation
+model InnovationRequest {
+  id        String   @id @default(cuid())
+  profileId String
+  problem   String
+  category  String
+  context   String
+  budget    String
+  createdAt DateTime @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  ideas   GeneratedIdea[]
+}
+
+// Generated Idea - AI-generated innovation alternatives with extracted features & scores
+model GeneratedIdea {
+  id             String   @id @default(cuid())
+  requestId      String
+  profileId      String
+  title          String
+  description    String
+  category       String
+  // Feature scores (0-100), extracted by AI + refined by scoring engine
+  relevance      Float
+  feasibility    Float
+  impact         Float
+  affordability  Float
+  capability     Float
+  totalScore     Float
+  estimatedCost  String
+  difficulty     String // easy, medium, hard
+  risks          String
+  recommendation String
+  saved          Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  request  InnovationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  profile  Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  project  Project?
+  feedback Feedback[]
+}
+
+// Project - an idea turned into an actionable project
+model Project {
+  id          String   @id @default(cuid())
+  ideaId      String   @unique
+  title       String
+  description String
+  status      String   @default("planning") // planning, in-progress, completed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  idea    GeneratedIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  roadmap Roadmap?
+}
+
+// Roadmap - AI-generated action plan for a project
+model Roadmap {
+  id              String   @id @default(cuid())
+  projectId       String   @unique
+  overview        String
+  totalDuration   String
+  estimatedBudget String
+  keyResources    String
+  successMetrics  String
+  createdAt       DateTime @default(now())
+
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   RoadmapTask[]
+}
+
+// Roadmap Task - individual tasks grouped by phase
+model RoadmapTask {
+  id          String   @id @default(cuid())
+  roadmapId   String
+  phase       String
+  title       String
+  description String
+  duration    String
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  roadmap Roadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+}
+
+// User Feedback - continuous learning signal
+model Feedback {
+  id        String   @id @default(cuid())
+  ideaId    String?
+  action    String   // liked, selected, rejected
+  reason    String
+  createdAt DateTime @default(now())
+
+  idea GeneratedIdea? @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+}
+
+// AI Generation log - history of AI calls for transparency
+model AiGeneration {
+  id        String   @id @default(cuid())
+  type      String   // innovation, roadmap, analysis
+  input     String
+  output    String
+  duration  Int
+  createdAt DateTime @default(now())
+}
